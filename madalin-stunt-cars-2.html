@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html>
+  <head><script>
+    (function() {
+      var orig = { rs: history.replaceState, ps: history.pushState };
+      var pageOrigin = "https://cdn.jsdelivr.net";
+      history.replaceState = function() {
+        try { return orig.rs.apply(history, arguments); } catch(e) {}
+      };
+      history.pushState = function() {
+        try { return orig.ps.apply(history, arguments); } catch(e) {}
+      };
+      var canNavigate = false;
+      try {
+        canNavigate = window.parent && window.parent !== window && typeof window.parent.navigateFrame === 'function';
+      } catch (e) {}
+      if (canNavigate && window.navigation && navigation.addEventListener) {
+        navigation.addEventListener('navigate', function(event) {
+          if (!event.cancelable || event.hashChange || event.downloadRequest) return;
+          if (event.destination.sameDocument) return;
+          var url;
+          try { url = new URL(event.destination.url); } catch (e) { return; }
+          if (!/^https?:$/.test(url.protocol) || url.origin !== pageOrigin) return;
+          event.preventDefault();
+          try { window.parent.navigateFrame(url.href); } catch (e) {}
+        });
+      }
+    })();
+  </script>
+    <style>
+      html, body { margin: 0 !important; padding: 0 !important; width: 100% !important; height: 100% !important; overflow: auto !important; }
+      body > * { max-width: 100% !important; }
+    </style>
+<base href="https://cdn.jsdelivr.net/gh/ajtabjs/wl-main@c4d88f73e60a10cd2e67e72d450f72d8d77fca99/madalin-stunt-cars-2/" />
+    <title>Madalin Stunt Cars 2 | 3kh0</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="title" content="Madalin Stunt Cars 2" />
+    <link rel="stylesheet" href="style.css" />
+    <link rel="icon" type="image/x-icon" href="img/logo.jpg" />
+    <script src="js/UnityLoader.js"></script>
+    <script src="../js/main.js"></script>
+    <script>
+      var gameInstance;
+
+      async function mergeFiles(fileParts, cacheKey) {
+        let cache = null;
+        try {
+          cache = await caches.open("madalinstuntcars2");
+        } catch (err) {
+          cache = null;
+        }
+        if (cache) {
+          const cachedResponse = await cache.match(cacheKey);
+          if (cachedResponse) {
+            const blob = await cachedResponse.blob();
+            return URL.createObjectURL(blob);
+          }
+        }
+        const buffers = await Promise.all(
+          fileParts.map(part => fetch(part).then(r => {
+            if (!r.ok) throw new Error("Failed to fetch " + part);
+            return r.arrayBuffer();
+          }))
+        );
+        const mergedBlob = new Blob(buffers);
+        if (cache) {
+          try {
+            await cache.put(cacheKey, new Response(mergedBlob));
+          } catch (err) {
+            console.warn("Cache write failed for " + cacheKey, err);
+          }
+        }
+        return URL.createObjectURL(mergedBlob);
+      }
+
+      function getParts(file, start, end) {
+        let parts = [];
+        for (let i = start; i <= end; i++) {
+          parts.push(file + ".part" + i);
+        }
+        return parts;
+      }
+
+      async function loadGame() {
+        const jsonUrl = new URL("game.json", document.baseURI).href;
+        const config = await fetch(jsonUrl).then(r => r.json());
+        const dataPath = "data.unityweb";
+        config.dataUrl = await mergeFiles(getParts(dataPath, 0, 1), "madalinstuntcars2/" + dataPath);
+        ["asmCodeUrl", "asmMemoryUrl", "asmFrameworkUrl", "wasmCodeUrl", "wasmFrameworkUrl", "backgroundUrl"].forEach(key => {
+          if (config[key]) config[key] = new URL(config[key], jsonUrl).href;
+        });
+        const configUrl = URL.createObjectURL(new Blob([JSON.stringify(config)], { type: "application/json" }));
+        gameInstance = UnityLoader.instantiate("gameContainer", configUrl);
+        alert("Make sure you give this game time to load, it takes some time. If it takes more than 5 minutes, refresh the page!");
+      }
+
+      loadGame().catch(err => console.error("Failed to load Madalin Stunt Cars 2:", err));
+    </script>
+  </head>
+  <body style="margin: 0; overflow: hidden;">
+    <div class="webgl-content" style="width: 100%; height: 100%; overflow: hidden;">
+      <div id="gameContainer" style="width: 100%; height: 100%; overflow: hidden;"></div>
+    </div>
+  </body>
+</html>
